@@ -129,3 +129,49 @@ A checkout crosses a browser, three backend services, Kafka, and two external pr
 | **The same Razorpay capture is reported more than once.** | The webhook handler deduplicates deliveries by Razorpay event ID. Payment state checks and a unique outbox key cover repeats across webhook processing and browser verification. | A verified capture preserves `SUCCESS` and creates one logical payment-success event. Any broker replay keeps the original event ID. |
 | **A capture arrives after the order was cancelled.** | The expiry worker checks Razorpay before closing a pending payment. If a verified capture still arrives after cancellation, the order consumer records it for review. | The payment can be reconciled to `SUCCESS` while the order stays `CANCELLED`. Previously restored stock stays available. |
 | **Email delivery fails.** | The notification service tracks attempts in `notification_log`, retries retryable failures with backoff, and sends exhausted failures to `notification-events.DLT`. | Email can be investigated and retried independently of the order transition. If SMTP accepts the email before the database records `SENT`, a retry can send it again. |
+
+## Run It Locally
+
+Use **JDK 21**, **Node.js 24 LTS with npm**, **MySQL 8**, and **Docker with Compose**. Use Razorpay Test Mode for checkout and configure SMTP if you want to verify email delivery. Clone the four repositories and open a separate PowerShell terminal for each application.
+
+### 1. Start MySQL and Kafka
+
+Start MySQL on `localhost:3306` and create the three development databases.
+
+```sql
+CREATE DATABASE IF NOT EXISTS ecommercespring_db;
+CREATE DATABASE IF NOT EXISTS payment_db;
+CREATE DATABASE IF NOT EXISTS notification_db;
+```
+
+From the `payment-service` directory, start the Kafka broker. All three backend services use it at `localhost:9092`.
+
+```powershell
+docker compose up -d kafka
+```
+
+### 2. Configure and start the applications
+
+Use each setup guide to configure the service’s local environment. Set the payment service’s `JWT_SECRET` to the signing key used by the e-commerce backend, and use the same `SERVICE_SECRET` in both services. Configure the Razorpay Test Mode credentials in the payment service and the SMTP credentials in the notification service.
+
+| Start in this order | Local port | PowerShell command | Setup |
+|---|---:|---|---|
+| **E-commerce backend** | `8080` | `.\mvnw.cmd spring-boot:run` | [Backend setup](https://github.com/Aashirshaikh07/e-commerce-spring-boot#running-locally-and-testing) |
+| **Payment service** | `8083` | `.\mvnw.cmd spring-boot:run` | [Payment setup](https://github.com/Aashirshaikh07/payment-service#running-locally) |
+| **Notification service** | `8084` | `.\mvnw.cmd spring-boot:run` | [Notification setup](https://github.com/Aashirshaikh07/notification-service#running-the-application) |
+| **Storefront** | `5173` | Run the commands below | [Frontend setup](https://github.com/Aashirshaikh07/e-commerce-frontend#running-locally-and-validation) |
+
+From a fresh storefront checkout, copy the environment template and start Vite. The template points to the local e-commerce and payment APIs. `--strictPort` stops Vite if `5173` is already in use, so the storefront runs on the origin allowed by both APIs.
+
+```powershell
+Copy-Item .env.example .env.local
+npm ci
+npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+### 3. Verify a purchase
+
+1. With the e-commerce backend running on port `8080`, check that `/actuator/health` reports `UP`. [Actuator health](http://localhost:8080/actuator/health)
+2. Open the storefront and sign in. If the catalog is empty, use an admin account to create a product with stock through the backend API. [Storefront](http://localhost:5173) · [Swagger UI](http://localhost:8080/swagger-ui.html)
+3. Buy an in-stock product in Razorpay Test Mode and check that **My orders** shows **Confirmed**. With SMTP configured, check the confirmation email as well.
+4. To test recovery from interrupted browser verification, follow the [webhook walkthrough](#checkout-to-confirmation).
