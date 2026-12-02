@@ -9,7 +9,7 @@ I built an e-commerce platform that takes a shopper from browsing products to pa
 [![Payments — Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?logo=razorpay&logoColor=white)](https://github.com/Aashirshaikh07/payment-service)
 [![Notifications — Kafka and SMTP](https://img.shields.io/badge/Notifications-Kafka%20%2B%20SMTP-7C3AED?logo=apachekafka&logoColor=white)](https://github.com/Aashirshaikh07/notification-service)
 
-*The storefront repository is private and requires GitHub access.*
+*The storefront repository is private and requires GitHub access.* [View storefront preview](#storefront-preview)
 
 ### How the four repositories work together
 
@@ -119,6 +119,16 @@ sequenceDiagram
 | **My orders** | The same order reached **Confirmed**, showing the order backend applied the payment outcome. |
 
 To reproduce it, configure the signed `payment.captured` webhook in Razorpay Test Mode, block only the browser verification request, and complete checkout. Match the webhook's event ID to the stored delivery or worker log, then check the order in **My orders**. Remove the DevTools blocking rule after the run. [Razorpay Test Mode setup and verification](https://github.com/Aashirshaikh07/payment-service#verify-a-webhook-in-razorpay-test-mode)
+
+## Storefront Preview
+
+![The Forma storefront catalog with category tabs, search, and price filters](docs/images/catalog.png)
+
+*Shoppers can browse by category, search for a product, and filter the catalog by price.*
+
+![The My orders page showing a confirmed order and a separate order awaiting payment](docs/images/my-orders.png)
+
+*My orders shows the latest status for each purchase and lets shoppers filter their order history.*
 
 ## Reliability by Design
 
