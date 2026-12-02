@@ -73,3 +73,47 @@ flowchart TB
 
 - **Payment success and order confirmation have different owners.** The payment service can record `SUCCESS` after verifying a Razorpay capture. The e-commerce backend decides what that capture means for the order. If the order was already cancelled and its stock restored, it stays `CANCELLED` and the late capture is recorded for review.
 - **Email follows the order commit.** The e-commerce backend publishes the notification request after the order change commits. The notification service tracks and retries email delivery separately, so an SMTP failure can be handled without repeating the order transition.
+
+## Checkout to Confirmation
+
+### Normal checkout
+
+The storefront submits the selected items and an idempotency key to the e-commerce backend. The backend creates a `PENDING` order, deducts stock, and publishes the order event through its outbox. Once the payment service has prepared the payment, the storefront opens Razorpay Checkout. After checkout, the browser submits the result to `POST /payments/verify`. The payment service verifies the capture and publishes `payment-succeeded`. The e-commerce backend consumes that event and confirms the order.
+
+### When browser verification is interrupted
+
+In a local Razorpay Test Mode run, I blocked `POST /payments/verify` in Chrome DevTools and completed a test payment. The payment service accepted a signed `payment.captured` webhook through ngrok. Its worker verified the capture with Razorpay, recorded payment success, and wrote the outgoing event in the same transaction. The order still reached `CONFIRMED`.
+
+```mermaid
+sequenceDiagram
+    participant Browser as Storefront
+    participant Razorpay
+    participant Pay as Payment service
+    participant Kafka
+    participant Orders as E-commerce backend
+
+    Note over Browser,Razorpay: Shopper completes a Test Mode payment
+    par Browser callback
+        Browser -x Pay: POST /payments/verify blocked in DevTools
+    and Webhook delivery
+        Razorpay->>Pay: Signed payment.captured via ngrok
+        Pay->>Pay: Verify signature and store the event
+        Pay-->>Razorpay: HTTP 200
+    end
+    Pay->>Razorpay: Fetch the captured payment
+    Razorpay-->>Pay: Payment details
+    Pay->>Pay: Commit SUCCESS and the outbox event
+    Pay->>Kafka: Publish payment-succeeded
+    Kafka->>Orders: Deliver payment-succeeded
+    Orders->>Orders: Commit CONFIRMED
+    Browser->>Orders: Refresh My orders
+    Orders-->>Browser: Confirmed order
+```
+
+| Where to check | What the result shows |
+|---|---|
+| Browser DevTools | The browser's `POST /payments/verify` request was blocked. |
+| ngrok inspector | `POST /api/webhooks/razorpay` returned `200`, confirming the payment service accepted the delivery for processing. |
+| **My orders** | The same order reached **Confirmed**, showing the order backend applied the payment outcome. |
+
+To reproduce it, configure the signed `payment.captured` webhook in Razorpay Test Mode, block only the browser verification request, and complete checkout. Match the webhook's event ID to the stored delivery or worker log, then check the order in **My orders**. Remove the DevTools blocking rule after the run. [Razorpay Test Mode setup and verification](https://github.com/Aashirshaikh07/payment-service#verify-a-webhook-in-razorpay-test-mode)
