@@ -117,3 +117,15 @@ sequenceDiagram
 | **My orders** | The same order reached **Confirmed**, showing the order backend applied the payment outcome. |
 
 To reproduce it, configure the signed `payment.captured` webhook in Razorpay Test Mode, block only the browser verification request, and complete checkout. Match the webhook's event ID to the stored delivery or worker log, then check the order in **My orders**. Remove the DevTools blocking rule after the run. [Razorpay Test Mode setup and verification](https://github.com/Aashirshaikh07/payment-service#verify-a-webhook-in-razorpay-test-mode)
+
+## Reliability by Design
+
+A checkout crosses a browser, three backend services, Kafka, and two external providers. Each safeguard below protects a specific step when a request is retried, an event is replayed, or a dependency is unavailable.
+
+| Failure case | Safeguard | Outcome |
+|---|---|---|
+| **The browser loses the order response and retries.** | The order backend matches the signed-in customer, `Idempotency-Key`, and a fingerprint of the requested items and quantities. | A matching retry returns the existing order. Stock is deducted once. If the items or quantities changed under the same key, the API returns `409 Conflict`. |
+| **Kafka is unavailable after a database commit.** | The order and payment services write the state change and its outgoing event in the same MySQL transaction. Scheduled publishers retry outbox entries that are still unprocessed. | A committed event can be published when Kafka is available again. If Kafka acknowledged a send before the publisher saved completion, a retry can deliver the same `eventId` again. The order consumer commits its processed-event record with the order change. |
+| **The same Razorpay capture is reported more than once.** | The webhook handler deduplicates deliveries by Razorpay event ID. Payment state checks and a unique outbox key cover repeats across webhook processing and browser verification. | A verified capture preserves `SUCCESS` and creates one logical payment-success event. Any broker replay keeps the original event ID. |
+| **A capture arrives after the order was cancelled.** | The expiry worker checks Razorpay before closing a pending payment. If a verified capture still arrives after cancellation, the order consumer records it for review. | The payment can be reconciled to `SUCCESS` while the order stays `CANCELLED`. Previously restored stock stays available. |
+| **Email delivery fails.** | The notification service tracks attempts in `notification_log`, retries retryable failures with backoff, and sends exhausted failures to `notification-events.DLT`. | Email can be investigated and retried independently of the order transition. If SMTP accepts the email before the database records `SENT`, a retry can send it again. |
