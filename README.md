@@ -175,3 +175,18 @@ npm run dev -- --host localhost --port 5173 --strictPort
 2. Open the storefront and sign in. If the catalog is empty, use an admin account to create a product with stock through the backend API. [Storefront](http://localhost:5173) · [Swagger UI](http://localhost:8080/swagger-ui.html)
 3. Buy an in-stock product in Razorpay Test Mode and check that **My orders** shows **Confirmed**. With SMTP configured, check the confirmation email as well.
 4. To test recovery from interrupted browser verification, follow the [webhook walkthrough](#checkout-to-confirmation).
+
+## Decisions and Lessons
+
+### Why I designed it this way
+
+| Decision | Why it fits | Trade-off |
+|---|---|---|
+| **Keep orders, payments, and notifications in separate services** | The e-commerce backend owns inventory and order state. The payment service handles Razorpay and reconciliation. The notification service owns email delivery and retries. | A purchase crosses several services. When it stalls, I trace the order ID and event IDs to see which step is still pending. |
+| **Use a transactional outbox for order and payment events** | The same MySQL transaction saves the business change and the event that describes it. A publisher can resume delivery after a Kafka outage. | A publisher can send the same event again if it stops after Kafka acknowledges the send. Consumers need to recognize a replay and apply the business change once. |
+| **Send email after the order commits** | Confirmation email follows a committed order change. The notification service can retry an SMTP failure independently. | Order confirmation and email delivery can happen at different times. Each has its own status to check. |
+
+### What testing taught me
+
+- **A checkout can finish after the browser loses track of it.** In Razorpay Test Mode, I blocked the verification request and still saw the order reach `CONFIRMED`. The webhook’s `200` showed that the payment service accepted the event. Checking the same order in **My orders** showed that reconciliation had reached the customer-facing result.
+- **A late capture needs a business decision as well as a payment update.** Once cancellation restores stock, a later capture can reconcile the payment to `SUCCESS` while the order stays `CANCELLED`. Recording that case for review preserves both facts and gives someone a record to act on.
