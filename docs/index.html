@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aashir Shaikh | E-Commerce Architecture</title>
+  <meta name="description" content="Aashir Shaikh's e-commerce case study with React, Spring Boot, Kafka, and Razorpay.">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #142627;
+      --muted: #49605e;
+      --line: #cddcda;
+      --paper: #f3f8f7;
+      --accent: #086054;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    a { color: var(--accent); text-underline-offset: .22em; }
+    a:focus-visible { outline: 3px solid #0b7b6b; outline-offset: 4px; }
+    .skip { position: absolute; top: .5rem; left: .5rem; z-index: 1; padding: .5rem .8rem; transform: translateY(-200%); background: white; }
+    .skip:focus { transform: translateY(0); }
+    .wrap { width: min(100% - 2rem, 72rem); margin-inline: auto; }
+
+    header { background: #fff; border-bottom: 1px solid var(--line); }
+    .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding-block: 1rem; }
+    .top strong { font-size: 1.125rem; }
+    nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
+    nav a { font-size: .95rem; }
+
+    .hero { padding-block: clamp(3rem, 7vw, 6rem); }
+    .kicker { margin: 0 0 .75rem; color: var(--accent); font-weight: 600; font-size: .9rem; letter-spacing: .05em; }
+    h1, h2 { line-height: 1.1; letter-spacing: -.045em; }
+    h1 {
+  margin: 0;
+  max-width: 24ch;
+  font-size: clamp(2.4rem, 5.5vw, 4.5rem);
+  text-wrap: balance;
+  }
+    h2 { margin: 0 0 .8rem; font-size: clamp(1.9rem, 4vw, 3rem); }
+    h3 { margin: 0; line-height: 1.3; font-size: 1.1rem; }
+    .lead { max-width: 62ch; color: var(--muted); font-size: 1.15rem; }
+    .cta { display: inline-block; padding: .65rem 1rem; border-radius: .55rem; background: var(--accent); color: white; font-weight: 650; text-decoration: none; }
+    .cta:hover { background: #094c43; }
+
+    .section { padding-block: clamp(2.4rem, 5vw, 4.5rem); border-top: 1px solid var(--line); }
+    figure { margin: 0; }
+    figcaption { margin-top: .6rem; color: var(--muted); }
+    .diagram { margin-top: 1.5rem; padding: clamp(1rem, 3vw, 2rem); background: #102e30; color: #f0fbf8; border-radius: 1rem; }
+    .diagram figcaption { margin-top: 0; color: #bedad4; }
+    .node { margin-block: 1rem .75rem; padding: .8rem 1rem; border: 1px solid #52857e; border-radius: .7rem; background: #1b4142; }
+    .node p, .service p, .step p { margin: .3rem 0 0; }
+    .services, .steps, .shots { display: grid; gap: 1rem; }
+    .services, .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .service { padding: .9rem 1rem; border: 1px solid #52857e; border-radius: .7rem; }
+    .service p { color: #d0e6e2; }
+    .events { margin-top: 1.35rem; border-top: 1px solid #52857e; padding-top: 1rem; }
+    .events ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+    .events li + li { margin-top: .4rem; }
+    .events code { overflow-wrap: anywhere; color: #b1f5d6; font-size: .92em; }
+
+    .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 1.5rem; }
+    .shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: .7rem; }
+    .shots a { display: block; border-radius: .7rem; }
+    .steps { padding: 0; margin: 1.5rem 0; }
+    .step { padding: 1rem; background: white; border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: .7rem; }
+    .steps li { list-style-position: inside; }
+    .steps h3 { display: inline; }
+    footer { padding-block: 1.5rem; border-top: 1px solid var(--line); }
+
+    @media (max-width: 44rem) {
+      .services, .steps, .shots { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+
+  <header>
+    <div class="wrap top">
+      <strong>Aashir Shaikh</strong>
+      <nav aria-label="On this page">
+        <a href="#architecture">Architecture</a>
+        <a href="#storefront">Storefront</a>
+        <a href="#recovery">Payment recovery</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="content">
+    <section class="hero" aria-labelledby="title">
+      <p class="kicker">Java full-stack developer</p>
+      <h1 id="title">Event-Driven E-Commerce Architecture</h1>
+      <p class="lead">I built a React storefront and three Spring Boot services that take a purchase from checkout to payment and order confirmation. Kafka carries events between services, and MySQL stores their records.</p>
+      <a class="cta" href="https://github.com/Aashirshaikh07/event-driven-ecommerce-architecture">Explore the GitHub project</a>
+    </section>
+
+    <section class="section" id="architecture" aria-labelledby="architecture-title">
+      <h2 id="architecture-title">System architecture</h2>
+      <figure class="diagram">
+        <figcaption>HTTP handles storefront requests. Kafka carries changes between the backend services.</figcaption>
+        <div class="node">
+          <h3>React storefront</h3>
+          <p>Calls the e-commerce and payment APIs over HTTP. Opens Razorpay Checkout for the shopper.</p>
+        </div>
+        <div class="services">
+          <div class="service">
+            <h3>E-commerce backend</h3>
+            <p>Accounts, catalog, stock, and orders in MySQL.</p>
+          </div>
+          <div class="service">
+            <h3>Payment service</h3>
+            <p>Razorpay checkout, signed webhooks, and payment state in MySQL.</p>
+          </div>
+          <div class="service">
+            <h3>Notification service</h3>
+            <p>Delivery attempts in MySQL and confirmation emails over SMTP.</p>
+          </div>
+        </div>
+        <div class="events">
+          <h3>Apache Kafka</h3>
+          <ul>
+            <li>Orders → <code>order-events</code> → Payments</li>
+            <li>Payments → <code>payment-succeeded</code> or <code>payment-failed</code> → Orders</li>
+            <li>Orders → <code>notification-events</code> → Notifications</li>
+          </ul>
+        </div>
+      </figure>
+    </section>
+
+    <section class="section" id="storefront" aria-labelledby="storefront-title">
+      <h2 id="storefront-title">Storefront preview</h2>
+      <div class="shots">
+        <figure>
+          <a href="images/catalog.png" aria-label="Open the full-size catalog screenshot">
+            <img src="images/catalog.png" width="1887" height="862" loading="lazy" alt="Product catalog with category tabs, search, and price filters">
+          </a>
+          <figcaption>Browse the catalog by category, keyword, and price.</figcaption>
+        </figure>
+        <figure>
+          <a href="images/my-orders.png" aria-label="Open the full-size My orders screenshot">
+            <img src="images/my-orders.png" width="1891" height="831" loading="lazy" alt="My orders showing a confirmed order and a separate order awaiting payment">
+          </a>
+          <figcaption>Track confirmed orders and purchases awaiting payment.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="recovery" aria-labelledby="recovery-title">
+      <h2 id="recovery-title">How checkout recovered</h2>
+      <p class="lead">I tested what happens when the browser loses its verification request during a Razorpay Test Mode purchase.</p>
+      <ol class="steps">
+        <li class="step">
+          <h3>Browser verification was blocked</h3>
+          <p>DevTools blocked the request to <code>/payments/verify</code>.</p>
+        </li>
+        <li class="step">
+          <h3>Razorpay sent the webhook</h3>
+          <p>The payment service accepted the signed capture event and reconciled the payment.</p>
+        </li>
+        <li class="step">
+          <h3>The order reached Confirmed</h3>
+          <p>The e-commerce backend applied the Kafka payment event. The result appeared in My orders.</p>
+        </li>
+      </ol>
+      <a href="https://github.com/Aashirshaikh07/event-driven-ecommerce-architecture#checkout-to-confirmation">Read the Test Mode walkthrough</a>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a href="https://github.com/Aashirshaikh07/event-driven-ecommerce-architecture#run-it-locally">Local setup</a>
+      · <a href="https://github.com/Aashirshaikh07">GitHub profile</a>
+    </div>
+  </footer>
+</body>
+</html>
