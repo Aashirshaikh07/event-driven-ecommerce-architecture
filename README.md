@@ -4,10 +4,12 @@
 
 I built an e-commerce platform that takes a shopper from browsing products to paying with Razorpay and receiving an order confirmation email. The platform spans four repositories. A **React and TypeScript storefront** talks to three **Java and Spring Boot services** that own different parts of the purchase. **MySQL** stores each service’s records, and **Apache Kafka** carries events between services as the order moves through checkout, payment, and confirmation.
 
-![Storefront — React](https://img.shields.io/badge/Storefront-React-149ECA?logo=react&logoColor=white)
-![Orders — Spring Boot](https://img.shields.io/badge/Orders-Spring%20Boot-6DB33F?logo=springboot&logoColor=white)
-![Payments — Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?logo=razorpay&logoColor=white)
-![Notifications — Kafka and SMTP](https://img.shields.io/badge/Notifications-Kafka%20%2B%20SMTP-7C3AED?logo=apachekafka&logoColor=white)
+[![Storefront — React](https://img.shields.io/badge/Storefront-React-149ECA?logo=react&logoColor=white)](https://github.com/Aashirshaikh07/e-commerce-frontend)
+[![Orders — Spring Boot](https://img.shields.io/badge/Orders-Spring%20Boot-6DB33F?logo=springboot&logoColor=white)](https://github.com/Aashirshaikh07/e-commerce-spring-boot)
+[![Payments — Razorpay](https://img.shields.io/badge/Payments-Razorpay-0C2451?logo=razorpay&logoColor=white)](https://github.com/Aashirshaikh07/payment-service)
+[![Notifications — Kafka and SMTP](https://img.shields.io/badge/Notifications-Kafka%20%2B%20SMTP-7C3AED?logo=apachekafka&logoColor=white)](https://github.com/Aashirshaikh07/notification-service)
+
+*The storefront repository is private and requires GitHub access.*
 
 ### How the four repositories work together
 
