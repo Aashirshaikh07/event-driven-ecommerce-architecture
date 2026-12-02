@@ -19,3 +19,57 @@ I built an e-commerce platform that takes a shopper from browsing products to pa
 The storefront uses HTTP when it needs an immediate response, such as a checkout session or the latest payment status. The backend services use Kafka to react to changes independently. The order and payment services use a **transactional outbox** to keep outgoing events in MySQL until Kafka acknowledges them.
 
 > **Verified in a local Razorpay Test Mode run.** I blocked the browser’s payment verification request and completed a test payment. Razorpay delivered the signed capture webhook, the payment service reconciled it, and the order reached `CONFIRMED`.
+
+## System Architecture
+
+The React storefront talks to the e-commerce and payment APIs over HTTP. The three Spring Boot services exchange order, payment, and notification events through Kafka. Each backend owns the MySQL records for its part of the workflow.
+
+```mermaid
+flowchart TB
+    Shop["React storefront"]
+    Orders["E-commerce backend"]
+    Pay["Payment service"]
+    Notify["Notification service"]
+    Gateway["Razorpay"]
+    Mail["SMTP server"]
+
+    subgraph Kafka["Apache Kafka"]
+        Created["order-events"]
+        Outcomes["payment-succeeded / payment-failed"]
+        Email["notification-events"]
+    end
+
+    Shop -->|Catalog, accounts, orders| Orders
+    Shop -->|Checkout, verification, status| Pay
+    Shop -->|Opens hosted checkout| Gateway
+    Pay -->|Creates checkout and checks captures| Gateway
+    Gateway -->|Signed webhooks| Pay
+
+    Orders -.-> Created
+    Created -.-> Pay
+    Pay -.-> Outcomes
+    Outcomes -.-> Orders
+    Orders -.-> Email
+    Email -.-> Notify
+
+    Orders --> OrderDB[("MySQL · Commerce records")]
+    Pay --> PayDB[("MySQL · Payment records")]
+    Notify --> NotifyDB[("MySQL · Notification log")]
+    Notify -->|Sends email| Mail
+```
+
+*Dashed arrows show Kafka events. Solid arrows show direct calls and database access.*
+
+### What each repository owns
+
+| Component | Responsibility | Source |
+|---|---|---|
+| **Storefront** | Product browsing, cart, checkout, and payment status recovery. | [e-commerce-frontend](https://github.com/Aashirshaikh07/e-commerce-frontend) |
+| **E-commerce backend** | Accounts, catalog prices, inventory, and the order lifecycle. Decides whether an order can be confirmed or cancelled. | [e-commerce-spring-boot](https://github.com/Aashirshaikh07/e-commerce-spring-boot) |
+| **Payment service** | Razorpay checkout, payment attempts, and verified capture. Records payment outcomes and publishes them through Kafka. | [payment-service](https://github.com/Aashirshaikh07/payment-service) |
+| **Notification service** | Email templates, SMTP delivery, and a record of delivery attempts. Consumes confirmation, cancellation, welcome, and password-reset events. | [notification-service](https://github.com/Aashirshaikh07/notification-service) |
+
+### Where the service boundaries matter
+
+- **Payment success and order confirmation have different owners.** The payment service can record `SUCCESS` after verifying a Razorpay capture. The e-commerce backend decides what that capture means for the order. If the order was already cancelled and its stock restored, it stays `CANCELLED` and the late capture is recorded for review.
+- **Email follows the order commit.** The e-commerce backend publishes the notification request after the order change commits. The notification service tracks and retries email delivery separately, so an SMTP failure can be handled without repeating the order transition.
